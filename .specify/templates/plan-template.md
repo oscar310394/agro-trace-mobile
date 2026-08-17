@@ -41,23 +41,25 @@
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
 Mark each gate PASS / FAIL / N/A. Any FAIL must appear in Complexity Tracking with a
-justification, or the plan must change. See `.specify/memory/constitution.md` v1.0.0.
+justification, or the plan must change. See `.specify/memory/constitution.md` v1.1.0.
 
 | # | Gate | Status |
 |---|------|--------|
-| I | Layering respected: new code placed in `domain`/`data`/`presentation`; `domain` free of Flutter/IO/plugin imports; no logic in `build()`; file ≤ 400 lines, function ≤ 50 lines | |
-| II | Backend NOT modified; missing backend capability raised as a question; tolerant JSON (unknown fields ignored); risky sync/auth/write path gated by a remote flag with a removal date | |
-| III | "Offline behavior" table below is filled in: loading/empty/error/offline states per screen, persistence point per mutation, `Idempotency-Key` on every non-GET, timeouts and retry policy applied | |
-| IV | Domain/controller work is test-first; contract test exists for every endpoint called; unit tests inject clock/uuid/transport/storage; coverage thresholds met (85% domain, 100% branch on auth/entitlement/sync/draft/quantity paths) | |
-| V | Tokens only in secure storage; no secrets in repo or binary; authorization decided server-side; PII limited to the collection list; new dependencies justified | |
-| VI | Performance budgets unaffected or re-measured; structured logging with `X-Correlation-Id`; no PII/tokens in logs or telemetry; release health observable | |
-| VII | Screens use design-system tokens; 200% text scale, semantic labels, ≥48dp/44pt targets, contrast ≥4.5:1; no color-only meaning; Spanish copy externalized | |
+| I | Layering respected: code placed in `domain`/`data`/`presentation`; `domain` free of Flutter/Riverpod/IO/plugin imports; state in a Riverpod `Notifier`/`AsyncNotifier`; no `setState(` under `lib/features/`; no logic in `build()`; file ≤ 400 lines, function ≤ 50 lines | |
+| II | Backend NOT modified (no Java, no `application*.yml`, no changelogs); every path called is on the Known contract surface; missing capability raised as a written question; tolerant JSON; partial updates use `PATCH` merge-patch; risky sync/auth/write path gated by a remote flag with a removal date in `docs/flags.md` | |
+| III | "Offline behavior" table below filled in: four states per screen, persistence point per mutation, **reconcile read defined for every POST**, timeouts and backoff applied, no auto-retry of an ambiguous POST | |
+| IV | Domain/controller work is test-first; contract test per endpoint called; unit tests override clock/uuid/transport/storage via `ProviderContainer`; coverage met (85% domain+controllers, 100% branch on auth/authority/sync/draft/quantity paths) | |
+| V | JWT only in secure storage; no refresh-token logic invented; 401 preserves the sync queue; no secrets in repo or binary; cleartext only in the `dev` flavor; authorization decided server-side; no `/api/admin/**` calls; PII within the collection list | |
+| VI | Performance budgets unaffected or re-measured on a Tier A device; structured logging with `X-Correlation-Id`; no PII/tokens/addresses/coordinates in logs or telemetry; release health observable | |
+| VII | Design-system tokens used; both `app_es.arb` and `app_en.arb` updated with identical key sets; no string literals in widgets; 200% text scale in **both locales**; semantic labels, ≥48dp/44pt, contrast ≥4.5:1, no color-only meaning | |
+| — | Backend domain vocabulary used verbatim (`Property`, `ProductionUnit`, `ProtectedArea`, `SeedBatch` and the JDL enums) — no invented synonyms in type names | |
+| — | `API_BASE_URL` read only from `lib/core/config/app_config.dart`; no scheme+host literal elsewhere in `lib/` | |
 
 ### Offline behavior *(mandatory when the feature performs I/O)*
 
-| Screen / flow | Loading | Empty | Error | Offline | Mutation persisted at | Idempotency key source |
+| Screen / flow | Loading | Empty | Error | Offline | Mutation persisted at | Ambiguous-POST reconcile |
 |---|---|---|---|---|---|---|
-| [screen] | [what shows] | [what shows] | [what shows] | [what shows] | [file:line or component] | [where the UUID is generated and stored] |
+| [screen] | [what shows] | [what shows] | [what shows] | [what shows] | [file:line or component] | [unique business key used for the reconcile read, or "N/A — PUT/PATCH/DELETE only"] |
 
 ## Project Structure
 
@@ -82,43 +84,35 @@ specs/[###-feature]/
 -->
 
 ```text
-# [REMOVE IF UNUSED] Option 1: Single project (DEFAULT)
-src/
-├── models/
-├── services/
-├── cli/
-└── lib/
+lib/
+├── main.dart                       # composition root: single ProviderScope
+├── core/
+│   ├── config/app_config.dart      # the ONLY place API_BASE_URL is read
+│   ├── design_system/              # tokens: colors, typography, spacing, components
+│   ├── di/                         # provider overrides binding domain interfaces to data impls
+│   ├── domain/                     # cross-feature pure Dart (Clock, IdGenerator, failures)
+│   └── data/                       # http client, secure storage, local db, sync queue
+├── l10n/
+│   ├── app_es.arb                  # template locale (default)
+│   └── app_en.arb                  # must have an identical key set
+└── features/<feature>/
+    ├── domain/                     # entities, value objects, use cases, repository interfaces
+    │                               # pure Dart — no flutter/riverpod/io/plugin imports
+    ├── data/                       # *_dto.dart, *_repository_impl.dart, mappers
+    └── presentation/               # *_screen.dart, *_view.dart, *_controller.dart, *_provider.dart
 
-tests/
-├── contract/
-├── integration/
-└── unit/
+test/
+├── unit/                           # ~70% — no real network/clock/fs/device
+├── contract/                       # one per backend endpoint called; fixtures/ holds golden JSON
+└── integration/offline/            # offline, slow, mid-request-kill journeys
 
-# [REMOVE IF UNUSED] Option 2: Web application (when "frontend" + "backend" detected)
-backend/
-├── src/
-│   ├── models/
-│   ├── services/
-│   └── api/
-└── tests/
-
-frontend/
-├── src/
-│   ├── components/
-│   ├── pages/
-│   └── services/
-└── tests/
-
-# [REMOVE IF UNUSED] Option 3: Mobile + API (when "iOS/Android" detected)
-api/
-└── [same as backend above]
-
-ios/ or android/
-└── [platform-specific structure: feature modules, UI flows, platform tests]
+integration_test/                   # ~5% — ≤10 E2E scenarios, plus performance/
+contracts/openapi.json              # committed snapshot; contract-diff CI compares against it
 ```
 
-**Structure Decision**: [Document the selected structure and reference the real
-directories captured above]
+**Structure Decision**: The layout above is fixed by Constitution Principle I and is not a
+per-feature choice. Name the concrete `<feature>` directories this plan creates and list any
+new `core/` additions.
 
 ## Complexity Tracking
 

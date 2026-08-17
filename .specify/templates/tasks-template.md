@@ -160,8 +160,9 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] TXXX Performance optimization across all stories
 - [ ] TXXX [P] Additional unit tests in test/unit/ to reach the coverage gate (85% domain/controller, 100% branch on auth, entitlement, sync queue, draft persistence, quantity math)
 - [ ] TXXX Security hardening (secure-storage audit, no PII/tokens in logs, dependency audit clean)
-- [ ] TXXX Accessibility pass: 200% text scale, semantic labels, tap targets, contrast, no color-only meaning
-- [ ] TXXX Offline pass: loading/empty/error/offline states verified, mid-request kill and airplane-mode journeys green
+- [ ] TXXX [P] Localization: add every new key to lib/l10n/app_es.arb AND app_en.arb (l10n-parity gate)
+- [ ] TXXX Accessibility pass: 200% text scale in both locales, semantic labels, tap targets, contrast, no color-only meaning
+- [ ] TXXX Offline pass: loading/empty/error/offline states verified; airplane-mode, mid-request-kill, and ambiguous-POST (exactly-one-row) journeys green
 - [ ] TXXX Run quickstart.md validation
 
 ---
@@ -253,7 +254,7 @@ With multiple developers:
 - [Story] label maps task to specific user story for traceability
 - Each user story should be independently completable and testable
 - Verify tests fail before implementing (required for domain and controller tasks)
-- Every non-GET call needs a persisted `Idempotency-Key`; every mutation persists locally before the UI acknowledges it
+- Every mutation persists locally before the UI acknowledges it; PUT/PATCH/DELETE may auto-retry, an ambiguous POST must reconcile-read on its unique business key instead
 - Commit after each task or logical group
 - Stop at any checkpoint to validate story independently
 - Avoid: vague tasks, same file conflicts, cross-story dependencies that break independence

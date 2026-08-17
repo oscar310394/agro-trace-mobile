@@ -104,7 +104,11 @@ delete only with a recorded exception):
   ≥48dp/44pt touch targets, ≥4.5:1 text contrast, and no meaning conveyed by color alone.
 - **FR-AUTHZ**: All authorization decisions MUST be made server-side; the client MUST treat
   401/403 as authoritative and MUST NOT grant access locally.
-- **FR-I18N**: All user-facing copy MUST be externalized, Spanish (Costa Rica) first.
+- **FR-I18N**: All user-facing copy MUST be externalized to `lib/l10n/app_es.arb` (template,
+  default) and `lib/l10n/app_en.arb` with identical key sets. English is a supported locale,
+  not a fallback.
+- **FR-DUP**: Any create (POST) flow MUST define how a duplicate is prevented when the
+  request outcome is ambiguous — name the unique business key used for the reconcile read.
 
 *Example of marking unclear requirements:*
 
